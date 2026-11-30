@@ -1,8 +1,9 @@
-import { getTimeString, log } from "./utils";
+import { getSizeString, getTimeString, log } from "./utils";
 import cp from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { Err, Ok, Result } from "ts-results";
 import { config } from "./config";
 import { LIGHT_TIMEOUT } from "./const";
 import { where } from "./platform";
@@ -11,33 +12,108 @@ const metadataOptions = {
   timeout: LIGHT_TIMEOUT,
   killSignal: "SIGKILL",
 } as const;
-const uploadOptions = { ...metadataOptions, timeout: 30 * 60_000 };
+const uploadOptions = {
+  ...metadataOptions,
+  timeout: 30 * 60_000,
+  maxBuffer: 16 * 1024 * 1024,
+};
 
-function uploadToRemote(fileName: string, category: string): boolean {
+interface UploadProgress {
+  bytes_processed: number;
+  bytes_confirmed: number;
+  total_bytes: number | null;
+  average_bytes_per_sec: number | null;
+}
+
+function readUploadEvents(output: string): {
+  progress?: UploadProgress;
+  timedOut: boolean;
+} {
+  let progress: UploadProgress | undefined;
+  let timedOut = false;
+  for (const line of output.split("\n")) {
+    if (line.length === 0) continue;
+    try {
+      const event = JSON.parse(line);
+      if (event?.schema_version !== 1 || event.command !== "upload") continue;
+      if (event.event === "command_finished") {
+        timedOut = event.error_code === "timeout";
+      } else if (
+        (event.event === "transfer_progress" ||
+          event.event === "transfer_finished") &&
+        isByteCount(event.bytes_processed) &&
+        isByteCount(event.bytes_confirmed) &&
+        (event.total_bytes === null || isByteCount(event.total_bytes)) &&
+        (event.average_bytes_per_sec === null ||
+          isByteCount(event.average_bytes_per_sec))
+      ) {
+        progress = event;
+      }
+    } catch {
+      // 上传进程可能在写完最后一条记录前被终止。
+    }
+  }
+  return { progress, timedOut };
+}
+
+function isByteCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function describeUploadProgress(progress?: UploadProgress): string {
+  if (!progress) return "progress and average speed unavailable";
+  const processed = getSizeString(progress.bytes_processed);
+  const confirmed = getSizeString(progress.bytes_confirmed);
+  const total = progress.total_bytes;
+  const progressText =
+    total !== null && total > 0
+      ? `${((progress.bytes_processed / total) * 100).toFixed(
+          1,
+        )}% (${processed}/${getSizeString(total)} processed)`
+      : `${processed} processed`;
+  const speed = progress.average_bytes_per_sec;
+  return `${progressText}, ${confirmed} confirmed, average speed ${
+    speed === null ? "unavailable" : `${getSizeString(speed)}/s`
+  }`;
+}
+
+function uploadToRemote(
+  fileName: string,
+  category: string,
+): Result<void, string> {
   if (config.REMOTE_ENABLE) {
     const localPath = `${config.DIR_BUILDS}/${category}/${fileName}`;
     const remotePath = `${config.REMOTE_PATH}/${category}`;
-    let date = new Date();
-    const startTime = date.getTime();
+    const uploadError = "Error:Can't upload target file";
+    log(`Info:Uploading ${fileName}`);
+    if (!deleteFromRemote(fileName, category, true)) {
+      return new Err(uploadError);
+    }
 
+    const startTime = performance.now();
     try {
-      log(`Info:Uploading ${fileName}`);
-      if (!deleteFromRemote(fileName, category, true)) {
-        return false;
-      }
       cp.execFileSync(
         where("cloud139").unwrap(),
-        ["upload", localPath, remotePath],
+        ["--format", "ndjson", "upload", localPath, remotePath],
         uploadOptions,
       );
-    } catch (err: any) {
-      console.log(err?.output?.toString() || err);
-      date = new Date();
-      log(
-        `Info:Cost ${getTimeString(
-          date.getTime() - startTime,
-        )} before error occurred`,
-      );
+    } catch (err) {
+      const elapsedMs = performance.now() - startTime;
+      const error = err as NodeJS.ErrnoException & {
+        stdout?: Buffer;
+        stderr?: Buffer;
+      };
+      const stderr = error.stderr?.toString() ?? "";
+      const events = readUploadEvents(error.stdout?.toString() ?? "");
+      console.log(stderr.trim() || error.message);
+      let message = uploadError;
+      if (error.code === "ETIMEDOUT" || events.timedOut) {
+        const progress = describeUploadProgress(events.progress);
+        message += `, upload timed out after ${getTimeString(
+          elapsedMs,
+        )} (${progress})`;
+      }
+      log(`Info:Cost ${getTimeString(elapsedMs)} before error occurred`);
       log("Info:Trying to delete broken uploaded file");
       if (!deleteFromRemote(fileName, category, true)) {
         log("Warning:Fail to delete broken uploaded file");
@@ -45,19 +121,18 @@ function uploadToRemote(fileName: string, category: string): boolean {
         log("Info:Deleted broken uploaded file");
       }
 
-      return false;
+      return new Err(message);
     }
-    date = new Date();
     log(
       `Info:Uploaded successfully, cost ${getTimeString(
-        date.getTime() - startTime,
+        performance.now() - startTime,
       )}`,
     );
   } else {
     log("Warning:Remote disabled, skip upload to remote");
   }
 
-  return true;
+  return Ok.EMPTY;
 }
 
 function deleteFromRemote(

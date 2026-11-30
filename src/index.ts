@@ -106,7 +106,8 @@ async function main(): Promise<boolean> {
     if (node.result.ok) {
       const task = getSingleTask(node.taskName).unwrap();
       // 上传
-      if (uploadToRemote(node.result.val, task.category)) {
+      const upload = uploadToRemote(node.result.val, task.category);
+      if (upload.ok) {
         // 去重
         const newBuilds = removeExtraBuilds(
           node.taskName,
@@ -115,7 +116,7 @@ async function main(): Promise<boolean> {
         );
         setDatabaseNodeSuccess(node.taskName, newBuilds);
       } else {
-        setDatabaseNodeFailure(node.taskName, "Error:Can't upload target file");
+        setDatabaseNodeFailure(node.taskName, upload.val);
       }
     } else {
       setDatabaseNodeFailure(node.taskName, node.result.val);

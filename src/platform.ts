@@ -71,14 +71,6 @@ function where(command: Commands): Result<string, string> {
     return result;
   };
 
-  // 相对路径解析封装
-  const parsePath = (p: string): string => {
-    if (!path.isAbsolute(p) && p.match(/[\\/]/)) {
-      return path.resolve(PROJECT_ROOT, p);
-    } else {
-      return p;
-    }
-  };
   // 生成可能的位置
   let possibleCommands: Array<string> = [];
   let possiblePositions: Array<string> = [];
@@ -150,78 +142,33 @@ function where(command: Commands): Result<string, string> {
       );
   }
   // 查找可能的命令
-  let result = "";
-  let node;
-  const testCmd = getOS() == "Windows" ? "where" : "which";
-  // 根据possibleCommands查找
-  for (let i = 0; i < possibleCommands.length; i++) {
-    node = possibleCommands[i];
-    // 使用which/where
+  const isWindows = getOS() === "Windows";
+  const testCmd = isWindows ? "where" : "which";
+  // 查完当前命令的所有位置后，再尝试优先级更低的命令。
+  for (const commandName of possibleCommands) {
     try {
-      cp.execFileSync(testCmd, [node], { stdio: "ignore" });
-      result = node;
-      break;
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (e) {
-      /* empty */
+      cp.execFileSync(testCmd, [commandName], { stdio: "ignore" });
+      return cacheResult(new Ok(commandName));
+    } catch {
+      // PATH 中未找到，继续查找项目目录和平台安装位置。
     }
-    // 生成可能的绝对路径
-    let possibleAbsolutePaths = [
-      node,
-      path.join(process.cwd(), node),
-      path.join(__dirname, node),
+    const executable = isWindows ? `${commandName}.exe` : commandName;
+    const candidates = [
+      path.join(__dirname, executable),
+      path.join(process.cwd(), executable),
+      ...possiblePositions.map((position) => {
+        if (possibleCommands.length > 1) return path.join(position, executable);
+        return isWindows && !position.endsWith(".exe")
+          ? `${position}.exe`
+          : position;
+      }),
     ];
-    if (getOS() == "Windows") {
-      possibleAbsolutePaths = possibleAbsolutePaths.map((v) => `${v}.exe`);
-    }
-    possibleAbsolutePaths.forEach((item) => {
-      if (fs.existsSync(item)) {
-        result = item;
-      }
-    });
-  }
-  if (result != "") {
-    return cacheResult(new Ok(parsePath(result)));
-  }
-  // 根据possiblePositions查找
-  if (possibleCommands.length === 1) {
-    // 单个命令名，直接加 .exe
-    // const cmd =
-    //   getOS() == "Windows" ? `${possibleCommands[0]}.exe` : possibleCommands[0];
-    for (let i = 0; i < possiblePositions.length; i++) {
-      const fullPath =
-        possiblePositions[i] +
-        (getOS() == "Windows" && !possiblePositions[i].endsWith(".exe")
-          ? ".exe"
-          : "");
-      if (fs.existsSync(fullPath)) {
-        result = fullPath;
-        break;
-      }
-    }
-  } else {
-    // 多个命令名，使用 join 组合
-    for (let i = 0; i < possiblePositions.length; i++) {
-      const basePath = possiblePositions[i];
-      for (let j = 0; j < possibleCommands.length; j++) {
-        let cmd = possibleCommands[j];
-        if (getOS() == "Windows" && !cmd.endsWith(".exe")) {
-          cmd += ".exe";
-        }
-        const fullPath = path.join(basePath, cmd);
-        if (fs.existsSync(fullPath)) {
-          result = fullPath;
-          break;
-        }
-      }
-      if (result != "") break;
+    const found = candidates.find((candidate) => fs.existsSync(candidate));
+    if (found !== undefined) {
+      return cacheResult(new Ok(path.resolve(PROJECT_ROOT, found)));
     }
   }
-  if (result != "") {
-    return cacheResult(new Ok(parsePath(result)));
-  } else {
-    return cacheResult(new Err(`Error:Can't find command : ${command}`));
-  }
+  return cacheResult(new Err(`Error:Can't find command : ${command}`));
 }
 
 function ensurePlatform(alert = true): "Full" | "POSIX" | "Unavailable" {

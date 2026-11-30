@@ -49,7 +49,7 @@ jobs:
 
       # 安装系统依赖
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y aria2 7zip curl innoextract ca-certificates
+        run: sudo apt-get update && sudo apt-get install -y aria2 curl innoextract ca-certificates
 
       # 编译 Linux 原生 PE 版本读取器，避免为 rcedit 引入 Wine 运行时
       - name: Build PE version reader
@@ -93,7 +93,7 @@ jobs:
           pnpm --version
           cargo --version
           aria2c --version
-          7z --help
+          7z i | grep -E '40305[[:space:]]+Rar5$'
           curl --version
           innoextract --version
           read-pe-version node_modules/rcinfo/bin/ShowVer.exe | grep -Fxq '1.0.0.1'

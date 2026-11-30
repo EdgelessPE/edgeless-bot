@@ -38,6 +38,8 @@ scoop install 7zip
 brew install 7zip
 ```
 
+百分浏览器等任务的便携包需要 7-Zip 的 RAR 解码器。解包时报 `Unsupported Method` 时，可以从官网下载完整的命令行版本，将 `7zz`（Windows 上为 `7zz.exe`）放入项目的 `bin/` 目录。
+
 ### Rclone (选装)
 
 官方网站 https://rclone.org ，如果需要启用远程功能则需要安装，可以使用如下命令安装：

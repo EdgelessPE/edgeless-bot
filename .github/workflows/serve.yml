@@ -48,7 +48,7 @@ jobs:
           ref: ${{ github.ref }}
           persist-credentials: false
 
-      # aria2c、7z、curl 和 jq 由 ubuntu-24.04 runner 提供。
+      # aria2c、7z（含 RAR 解码器）、curl 和 jq 由 ubuntu-24.04 runner 提供。
       - name: Install rclone and innoextract
         run: |
           curl_options=(--fail --location --silent --show-error --retry 2 --retry-all-errors --retry-max-time 90 --connect-timeout 8 --max-time 50 --proto '=https' --proto-redir '=https')
@@ -123,7 +123,7 @@ jobs:
           pnpm --version
           cargo --version
           aria2c --version
-          7z --help
+          7z i | grep -E '40305[[:space:]]+Rar5$'
           curl --version
           innoextract --version
           read-pe-version node_modules/rcinfo/bin/ShowVer.exe | grep -Fxq '1.0.0.1'

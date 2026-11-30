@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
+import cp from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { getRequiredCommands, normalizeTaskPath } from "./platform";
+import { getRequiredCommands, normalizeTaskPath, where } from "./platform";
+
+test("prefers the project's 7zz over 7z on PATH", (t): void => {
+  const executable = process.platform === "win32" ? "7zz.exe" : "7zz";
+  const local7zip = path.resolve("bin", executable);
+  t.mock.method(cp, "execFileSync", (_command: string, args: string[]) => {
+    if (args[0] === "7z") return Buffer.alloc(0);
+    throw new Error("Command not found on PATH");
+  });
+  t.mock.method(
+    fs,
+    "existsSync",
+    (candidate: fs.PathLike) => path.resolve(String(candidate)) === local7zip,
+  );
+  assert.equal(where("p7zip").unwrap(), local7zip);
+});
 
 test("normalizes every Windows task path separator", (): void => {
   assert.equal(

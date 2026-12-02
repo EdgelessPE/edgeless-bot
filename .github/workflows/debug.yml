@@ -67,7 +67,7 @@ jobs:
 
       # 启用 pnpm
       - name: Enable pnpm
-        run: corepack enable && corepack prepare pnpm@11.16.0 --activate
+        run: corepack enable && corepack prepare pnpm@11.29.0 --activate
 
       # 获取 pnpm store 路径
       - name: Locate pnpm store

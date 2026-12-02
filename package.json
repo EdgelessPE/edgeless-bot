@@ -64,5 +64,5 @@
     "node": ">=24",
     "pnpm": ">=9"
   },
-  "packageManager": "pnpm@11.16.0"
+  "packageManager": "pnpm@11.29.0"
 }

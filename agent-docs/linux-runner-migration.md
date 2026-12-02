@@ -61,7 +61,7 @@
 ### 1. Runner 与基础环境
 
 - 将 `serve.yml` 和 `debug.yml` 的 `runs-on` 改为固定的 `ubuntu-24.04`，避免 `ubuntu-latest` 升级造成环境漂移。
-- 使用 Node.js 24，并通过 Corepack 启用仓库声明的 pnpm 9。
+- 从 `.nvmrc` 读取 Node.js 24，并通过 Corepack 安装 `package.json` 中锁定的 pnpm 11。
 - 使用 `pnpm install --frozen-lockfile` 安装依赖。
 - 使用 pnpm store 缓存，并让缓存键包含 Runner OS、Node 主版本和 `pnpm-lock.yaml` 哈希。
 

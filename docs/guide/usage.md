@@ -2,7 +2,7 @@
 
 ## 快速开始
 
-确保你已经安装 [Node.js](https://nodejs.org/) 18+ 、 [pnpm](https://pnpm.io/) 9 以及[二进制](#二进制)后，克隆仓库后执行以下命令：
+安装 [Node.js](https://nodejs.org/) 24 或更高版本、[pnpm](https://pnpm.io/) 11 及所需的[二进制](#二进制)，然后克隆仓库并执行以下命令。
 
 ```shell
 pnpm install && pnpm dev

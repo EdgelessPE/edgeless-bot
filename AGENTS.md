@@ -4,7 +4,7 @@
 
 Edgeless Bot 是一个模板驱动的多线程上游软件源监控机器人，使用 Node.js + TypeScript 构建。
 
-**技术栈：** Node.js >= 24, TypeScript, pnpm >= 9
+**技术栈：** Node.js >= 24, TypeScript, pnpm 11
 
 **目录结构：**
 

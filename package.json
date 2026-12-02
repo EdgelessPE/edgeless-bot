@@ -41,7 +41,7 @@
     "@types/ini": "^4",
     "@types/json-schema": "^7.0.12",
     "@types/minimist": "^1.2.2",
-    "@types/node": "^18.17.1",
+    "@types/node": "^24.0.0",
     "@types/prettier": "^3",
     "@types/shelljs": "^0.8.10",
     "@typescript-eslint/eslint-plugin": "^8.4.0",
@@ -62,7 +62,7 @@
   },
   "engines": {
     "node": ">=24",
-    "pnpm": ">=9"
+    "pnpm": "^11.0.0"
   },
   "packageManager": "pnpm@11.29.0"
 }

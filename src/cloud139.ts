@@ -8,13 +8,14 @@ import { config } from "./config";
 import { LIGHT_TIMEOUT } from "./const";
 import { where } from "./platform";
 
+const MIN_UPLOAD_BYTES_PER_SECOND = 10 * 1024;
+const UPLOAD_OVERHEAD_MS = 2 * 60_000;
 const metadataOptions = {
   timeout: LIGHT_TIMEOUT,
   killSignal: "SIGKILL",
 } as const;
 const uploadOptions = {
-  ...metadataOptions,
-  timeout: 30 * 60_000,
+  killSignal: metadataOptions.killSignal,
   maxBuffer: 16 * 1024 * 1024,
 };
 
@@ -85,7 +86,28 @@ function uploadToRemote(
     const localPath = `${config.DIR_BUILDS}/${category}/${fileName}`;
     const remotePath = `${config.REMOTE_PATH}/${category}`;
     const uploadError = "Error:Can't upload target file";
-    log(`Info:Uploading ${fileName}`);
+
+    let fileSize: number;
+    try {
+      const file = fs.statSync(localPath);
+      if (!file.isFile()) {
+        return new Err(`${uploadError}, ${localPath} is not a regular file`);
+      }
+      fileSize = file.size;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return new Err(`${uploadError}, cannot stat ${localPath} (${detail})`);
+    }
+
+    // 给上传初始化、哈希计算和云端提交预留时间。
+    const timeout =
+      Math.ceil((fileSize * 1000) / MIN_UPLOAD_BYTES_PER_SECOND) +
+      UPLOAD_OVERHEAD_MS;
+    log(
+      `Info:Uploading ${fileName} (${getSizeString(
+        fileSize,
+      )}, timeout ${getTimeString(timeout)})`,
+    );
     if (!deleteFromRemote(fileName, category, true)) {
       return new Err(uploadError);
     }
@@ -95,7 +117,7 @@ function uploadToRemote(
       cp.execFileSync(
         where("cloud139").unwrap(),
         ["--format", "ndjson", "upload", localPath, remotePath],
-        uploadOptions,
+        { ...uploadOptions, timeout },
       );
     } catch (err) {
       const elapsedMs = performance.now() - startTime;
@@ -109,9 +131,13 @@ function uploadToRemote(
       let message = uploadError;
       if (error.code === "ETIMEDOUT" || events.timedOut) {
         const progress = describeUploadProgress(events.progress);
+        const source =
+          error.code === "ETIMEDOUT"
+            ? `bot deadline ${getTimeString(timeout)}`
+            : "reported by cloud139";
         message += `, upload timed out after ${getTimeString(
           elapsedMs,
-        )} (${progress})`;
+        )} (${progress}, ${source})`;
       }
       log(`Info:Cost ${getTimeString(elapsedMs)} before error occurred`);
       log("Info:Trying to delete broken uploaded file");

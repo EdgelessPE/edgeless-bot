@@ -8,10 +8,16 @@ import { LIGHT_TIMEOUT } from "./const";
 import * as platform from "./platform";
 import { Ok } from "ts-results";
 
-test("allows 30 minutes per upload without extending metadata timeouts", (t) => {
+test("sets each upload timeout from the file size and keeps metadata timeouts", (t) => {
   const remoteEnabled = config.REMOTE_ENABLE;
   config.REMOTE_ENABLE = true;
+  t.after(() => {
+    config.REMOTE_ENABLE = remoteEnabled;
+  });
+
+  let size = 0;
   const calls: { command: string; timeout: number; killSignal: string }[] = [];
+  t.mock.method(fs, "statSync", () => ({ size, isFile: () => true }));
   t.mock.method(platform, "where", () => new Ok("cloud139"));
   t.mock.method(cp, "execFileSync", (...parameters: unknown[]) => {
     const args = parameters[1] as string[];
@@ -30,23 +36,45 @@ test("allows 30 minutes per upload without extending metadata timeouts", (t) => 
     }
     return Buffer.from("");
   });
-  try {
-    // 两个文件分别获得完整上传限时，上传前的查询和删除仍使用短超时。
+
+  for (const example of [
+    { size: 0, timeout: 120_000 },
+    { size: 1, timeout: 120_001 },
+    { size: 120 * 1024 * 1024, timeout: 12_408_000 },
+  ]) {
+    calls.length = 0;
+    size = example.size;
     assert.equal(uploadToRemote("test.7z", "test").ok, true);
-    assert.equal(uploadToRemote("test.7z", "test").ok, true);
-    assert.deepEqual(
-      calls,
-      ["ls", "rm", "upload", "ls", "rm", "upload"].map((command) => ({
-        command,
-        timeout: command === "upload" ? 30 * 60_000 : LIGHT_TIMEOUT,
-        killSignal: "SIGKILL",
-      })),
-    );
-    assert.equal(LIGHT_TIMEOUT, 30_000);
-  } finally {
-    config.REMOTE_ENABLE = remoteEnabled;
-    t.mock.restoreAll();
+    assert.deepEqual(calls, [
+      { command: "ls", timeout: LIGHT_TIMEOUT, killSignal: "SIGKILL" },
+      { command: "rm", timeout: LIGHT_TIMEOUT, killSignal: "SIGKILL" },
+      { command: "upload", timeout: example.timeout, killSignal: "SIGKILL" },
+    ]);
   }
+  assert.equal(LIGHT_TIMEOUT, 30_000);
+});
+
+test("rejects invalid local files before accessing the remote", (t) => {
+  const remoteEnabled = config.REMOTE_ENABLE;
+  config.REMOTE_ENABLE = true;
+  t.after(() => {
+    config.REMOTE_ENABLE = remoteEnabled;
+  });
+  const stat = t.mock.method(fs, "statSync", () => ({ isFile: () => false }));
+  stat.mock.mockImplementationOnce(() => {
+    throw new Error("file not found");
+  });
+  const exec = t.mock.method(cp, "execFileSync", () => Buffer.alloc(0));
+  t.mock.method(platform, "where", () => new Ok("cloud139"));
+
+  const missingFile = uploadToRemote("missing.7z", "test");
+  assert.ok(missingFile.err);
+  assert.match(missingFile.val, /cannot stat .*missing\.7z.*file not found/);
+
+  const directory = uploadToRemote("directory", "test");
+  assert.ok(directory.err);
+  assert.match(directory.val, /directory is not a regular file/);
+  assert.equal(exec.mock.callCount(), 0);
 });
 
 test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
@@ -55,6 +83,10 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
   t.after(() => {
     config.REMOTE_ENABLE = remoteEnabled;
   });
+  t.mock.method(fs, "statSync", () => ({
+    size: 4 * 1024 * 1024,
+    isFile: () => true,
+  }));
   t.mock.method(platform, "where", () => new Ok("cloud139"));
   const header = { schema_version: 1, command: "upload" };
   const snapshot = JSON.stringify({
@@ -88,8 +120,8 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
     {
       code: "ETIMEDOUT",
       stdout: Buffer.from(`${snapshot}\n{"event":`),
-      elapsed: 30 * 60_000,
-      expected: /timed out after 30\.0 min/,
+      elapsed: 529_600,
+      expected: /timed out after 8\.8 min .*bot deadline 8\.8 min/,
       progress,
     },
     {
@@ -104,12 +136,12 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
         ].join("\n"),
       ),
       elapsed: 40_000,
-      expected: /timed out after 40\.0 s/,
+      expected: /timed out after 40\.0 s .*reported by cloud139/,
       progress,
     },
     {
       code: "ETIMEDOUT",
-      elapsed: 30 * 60_000,
+      elapsed: 529_600,
       expected: /progress and average speed unavailable/,
     },
     {

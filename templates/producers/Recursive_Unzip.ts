@@ -13,6 +13,7 @@ import shell from "shelljs";
 
 interface RequiredObject {
   recursiveUnzipList: Array<string>;
+  stopWhenSourceFound?: boolean;
   sourceFile: string;
   shortcutName: string;
   innoSetup?: boolean;
@@ -92,6 +93,17 @@ export default async function (
       // 准备下次递归
       cwd = path.join(cwd, level.toString());
       level++;
+      if (
+        obj.stopWhenSourceFound &&
+        !obj.sourceFile.startsWith("/") &&
+        fs
+          .statSync(path.join(cwd, normalizeTaskPath(obj.sourceFile)), {
+            throwIfNoEntry: false,
+          })
+          ?.isFile()
+      ) {
+        break;
+      }
     }
   }
   if (!success) {

@@ -21,6 +21,10 @@
       },
       "description": "Directory or compressed files chain inside downloaded file, support regex contained by // (keep it a empty array if only downloaded file is needed to unzip)"
     },
+    "stopWhenSourceFound": {
+      "type": "boolean",
+      "description": "Stop after an extraction if it contains the file at the literal sourceFile path"
+    },
     "addPath": {
       "type": "boolean",
       "description": "Add the source file directory to the user PATH"

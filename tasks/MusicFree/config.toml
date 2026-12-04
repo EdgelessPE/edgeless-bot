@@ -33,7 +33,9 @@ build_manifest = ["${taskName}.wcs","${taskName}/MusicFree.exe"]
 [producer_required]
 shortcutName = "MusicFree"
 sourceFile = "MusicFree.exe"
-recursiveUnzipList = ['/zip/' ]
+# 旧版便携包还有一层 ZIP，找到主程序后即可停止解压
+recursiveUnzipList = ['/\.zip$/']
+stopWhenSourceFound = true
 
 
 # 额外备注

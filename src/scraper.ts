@@ -172,7 +172,9 @@ export default async function (
             ),
             isExternal: true,
             tasks: [poolNode],
-            checkMissingVersion,
+            checkMissingVersion:
+              checkMissingVersion ||
+              (config.MODE_WEEKLY && poolNode.extra?.weekly === true),
           };
           piscina
             .run(wd, { name: "scraper" })

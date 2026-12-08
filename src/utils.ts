@@ -66,7 +66,9 @@ function print(text: string, ga_mode: boolean, badge?: string) {
         console.log(`::warning::${inf}`);
       } else {
         console.log(
-          (badge ? `${badge} ` : "") + chalk.yellow("Warning ") + inf,
+          (badge ? `${badge} ` : "") +
+            chalk.yellow(inf.startsWith(" ") ? "Warning:" : "Warning ") +
+            inf,
         );
       }
 

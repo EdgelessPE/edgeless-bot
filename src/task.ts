@@ -336,8 +336,9 @@ function getTasksToBeExecuted(results: ResultNode[]): Array<{
       case Cmp.G:
         // 警告
         if (onlineVersion != "0.0.0.0") {
+          const category = res.ok ? res.val.category : "unknown category";
           log(
-            `Warning:Local version(${db.recent.latestVersion}) greater than online version(${onlineVersion})`,
+            `Warning: ${result.taskName}[${category}] Local version(${db.recent.latestVersion}) greater than online version(${onlineVersion})`,
           );
         } else {
           log(`Info:Ignore missing version task ${result.taskName}`);
@@ -605,7 +606,7 @@ async function execute(t: ExecuteParameter): Promise<Result<string, string>> {
       case Cmp.L:
         // 异常情况，上游版本号低于数据库版本号
         log(
-          `Warning:Missing version task ${t.task.name}'s local version(${db.recent.latestVersion}) greater than online version(${version})`,
+          `Warning: ${t.task.name}[${t.task.category}] Local version(${db.recent.latestVersion}) greater than online version(${version})`,
         );
         if (config.MODE_FORCED) {
           log(`Warning:Forced rebuild ${t.task.name}`);

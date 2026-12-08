@@ -15,20 +15,20 @@ producer = "Recursive_Unzip"
 # 使用到的正则
 [regex]
 # download_link = ""
-download_name = 'balenaEtcher-win32-x64-[\d\.]+.zip'
+download_name = '^Etcher-win32-x64-\d+\.\d+\.\d+\.zip$'
 # scraper_version = ""
 
 # 通用参数
 [parameter]
 # resolver_cd = ["",""]
 # compress_level = 1
-build_manifest = ["${taskName}.wcs", "${taskName}/balenaEtcher.exe"]
+build_manifest = ["${taskName}.wcs", "${taskName}/Etcher.exe"]
 # build_cover = "cover.7z"
 
 # 自动制作模板要求的参数
 [producer_required]
 shortcutName = "balenaEtcher"
-sourceFile = "balenaEtcher.exe"
+sourceFile = "Etcher.exe"
 recursiveUnzipList = []
 
 # 额外备注

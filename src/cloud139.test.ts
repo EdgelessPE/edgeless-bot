@@ -54,6 +54,46 @@ test("sets each upload timeout from the file size and keeps metadata timeouts", 
   assert.equal(LIGHT_TIMEOUT, 30_000);
 });
 
+test("checks the GitHub Actions runtime budget before each upload", (t) => {
+  const remoteEnabled = config.REMOTE_ENABLE;
+  const githubActions = config.GITHUB_ACTIONS;
+  config.REMOTE_ENABLE = true;
+  config.GITHUB_ACTIONS = true;
+  t.after(() => {
+    config.REMOTE_ENABLE = remoteEnabled;
+    config.GITHUB_ACTIONS = githubActions;
+  });
+
+  const sizeAtLimit = 10 * 1024;
+  let size = sizeAtLimit + 1;
+  t.mock.method(fs, "statSync", () => ({ size, isFile: () => true }));
+  t.mock.method(process, "uptime", () => 6 * 60 * 60 - 121);
+  t.mock.method(platform, "where", () => new Ok("cloud139"));
+  const commands: string[] = [];
+  t.mock.method(cp, "execFileSync", (_command: string, args: string[]) => {
+    commands.push(args[0] === "--format" ? args[2] : args[0]);
+    if (args[0] === "ls") {
+      fs.writeFileSync(args[3], JSON.stringify({ items: [] }));
+    }
+    return Buffer.alloc(0);
+  });
+
+  const skipped = uploadToRemote("large.7z", "test");
+  assert.ok(skipped.err);
+  assert.match(skipped.val, /Upload skipped .*6-hour GitHub Actions limit/);
+  assert.deepEqual(commands, []);
+
+  size = sizeAtLimit;
+  assert.ok(uploadToRemote("small.7z", "test").ok);
+  assert.deepEqual(commands, ["ls", "upload"]);
+
+  commands.length = 0;
+  config.GITHUB_ACTIONS = false;
+  size = sizeAtLimit + 1;
+  assert.ok(uploadToRemote("large.7z", "test").ok);
+  assert.deepEqual(commands, ["ls", "upload"]);
+});
+
 test("rejects invalid local files before accessing the remote", (t) => {
   const remoteEnabled = config.REMOTE_ENABLE;
   config.REMOTE_ENABLE = true;

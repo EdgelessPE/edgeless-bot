@@ -8,6 +8,7 @@ import { config } from "./config";
 import { LIGHT_TIMEOUT } from "./const";
 import { where } from "./platform";
 
+const GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS = 6;
 const MIN_UPLOAD_BYTES_PER_SECOND = 10 * 1024;
 const UPLOAD_OVERHEAD_MS = 2 * 60_000;
 const metadataOptions = {
@@ -103,6 +104,17 @@ function uploadToRemote(
     const timeout =
       Math.ceil((fileSize * 1000) / MIN_UPLOAD_BYTES_PER_SECOND) +
       UPLOAD_OVERHEAD_MS;
+    if (
+      config.GITHUB_ACTIONS &&
+      process.uptime() * 1000 + timeout >
+        GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS * 60 * 60 * 1000
+    ) {
+      return new Err(
+        `Error:Upload skipped because the bot runtime plus the ${getTimeString(
+          timeout,
+        )} upload timeout would exceed the ${GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS}-hour GitHub Actions limit`,
+      );
+    }
     log(
       `Info:Uploading ${fileName} (${getSizeString(
         fileSize,

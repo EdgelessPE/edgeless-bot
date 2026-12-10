@@ -29,8 +29,6 @@ import { TaskInstance } from "./class";
 import { setMVTDayToday } from "./const";
 import { printLoadEnvNotices } from "./env";
 
-const GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS = 5.5;
-
 // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
 require("source-map-support").install();
 
@@ -104,20 +102,11 @@ async function main(): Promise<boolean> {
 
   // 执行任务
   const eRes = await executeTasks(toExecTasks);
-  let uploadTimeLimitExceeded = false;
   for (const node of eRes) {
     if (node.result.err) {
       setDatabaseNodeFailure(node.taskName, node.result.val);
       continue;
     }
-    if (uploadTimeLimitExceeded) {
-      setDatabaseNodeFailure(
-        node.taskName,
-        `Error:Upload skipped because the bot exceeded its ${GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS}-hour GitHub Actions runtime limit`,
-      );
-      continue;
-    }
-
     const task = getSingleTask(node.taskName).unwrap();
     const upload = uploadToRemote(node.result.val, task.category);
     if (upload.ok) {
@@ -131,9 +120,6 @@ async function main(): Promise<boolean> {
     } else {
       setDatabaseNodeFailure(node.taskName, upload.val);
     }
-    uploadTimeLimitExceeded =
-      config.GITHUB_ACTIONS &&
-      process.uptime() > GITHUB_ACTIONS_RUNTIME_LIMIT_HOURS * 60 * 60;
   }
 
   // 保存数据库

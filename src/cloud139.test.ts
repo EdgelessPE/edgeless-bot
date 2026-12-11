@@ -40,7 +40,7 @@ test("sets each upload timeout from the file size and keeps metadata timeouts", 
   for (const example of [
     { size: 0, timeout: 120_000 },
     { size: 1, timeout: 120_001 },
-    { size: 120 * 1024 * 1024, timeout: 12_408_000 },
+    { size: 120 * 1024 * 1024, timeout: 5_035_200 },
   ]) {
     calls.length = 0;
     size = example.size;
@@ -64,7 +64,7 @@ test("checks the GitHub Actions runtime budget before each upload", (t) => {
     config.GITHUB_ACTIONS = githubActions;
   });
 
-  const sizeAtLimit = 10 * 1024;
+  const sizeAtLimit = 25 * 1024;
   let size = sizeAtLimit + 1;
   t.mock.method(fs, "statSync", () => ({ size, isFile: () => true }));
   t.mock.method(process, "uptime", () => 6 * 60 * 60 - 121);
@@ -160,8 +160,8 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
     {
       code: "ETIMEDOUT",
       stdout: Buffer.from(`${snapshot}\n{"event":`),
-      elapsed: 529_600,
-      expected: /timed out after 8\.8 min .*bot deadline 8\.8 min/,
+      elapsed: 283_840,
+      expected: /timed out after 4\.7 min .*bot deadline 4\.7 min/,
       progress,
     },
     {
@@ -181,7 +181,7 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
     },
     {
       code: "ETIMEDOUT",
-      elapsed: 529_600,
+      elapsed: 283_840,
       expected: /progress and average speed unavailable/,
     },
     {

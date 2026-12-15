@@ -83,7 +83,7 @@ jobs:
         with:
           repository: "Cnotech/cloud139"
           latest: true
-          fileName: "cloud139-linux-x86_64.tar.gz"
+          fileName: "cloud139-linux-x86_64-gnu.tar.gz"
           out-file-path: ./
           extract: true
 

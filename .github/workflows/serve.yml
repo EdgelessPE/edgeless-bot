@@ -170,6 +170,7 @@ jobs:
           if [[ "$FORCE_INPUT" == "true" ]]; then args+=(-f); fi
           if [[ "$WEEKLY_INPUT" == "true" ]]; then args+=(-w); fi
           if [[ -n "$TASK_INPUT" ]]; then args+=(-t "$TASK_INPUT"); fi
+          rm -rf -- "${GITHUB_WORKSPACE:?}/builds" "${GITHUB_WORKSPACE:?}/workshop"
           pnpm serve "${args[@]}"
 
       # 构建期间也可能续期，构建失败时仍检查是否需要回写。

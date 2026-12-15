@@ -8,7 +8,7 @@ import { LIGHT_TIMEOUT } from "./const";
 import * as platform from "./platform";
 import { Ok } from "ts-results";
 
-test("sets each upload timeout from the file size and keeps metadata timeouts", (t) => {
+test("omits the Bot upload timeout and keeps metadata timeouts", (t) => {
   const remoteEnabled = config.REMOTE_ENABLE;
   config.REMOTE_ENABLE = true;
   t.after(() => {
@@ -16,7 +16,11 @@ test("sets each upload timeout from the file size and keeps metadata timeouts", 
   });
 
   let size = 0;
-  const calls: { command: string; timeout: number; killSignal: string }[] = [];
+  const calls: {
+    command: string;
+    timeout: number | undefined;
+    killSignal: string;
+  }[] = [];
   t.mock.method(fs, "statSync", () => ({ size, isFile: () => true }));
   t.mock.method(platform, "where", () => new Ok("cloud139"));
   t.mock.method(cp, "execFileSync", (...parameters: unknown[]) => {
@@ -26,7 +30,7 @@ test("sets each upload timeout from the file size and keeps metadata timeouts", 
     if (command === "upload") {
       assert.deepEqual(args.slice(0, 3), ["--format", "ndjson", "upload"]);
     }
-    assert.ok(timeout !== undefined && typeof killSignal === "string");
+    assert.ok(typeof killSignal === "string");
     calls.push({ command, timeout, killSignal });
     if (command === "ls") {
       fs.writeFileSync(
@@ -37,24 +41,20 @@ test("sets each upload timeout from the file size and keeps metadata timeouts", 
     return Buffer.from("");
   });
 
-  for (const example of [
-    { size: 0, timeout: 120_000 },
-    { size: 1, timeout: 120_001 },
-    { size: 120 * 1024 * 1024, timeout: 5_035_200 },
-  ]) {
+  for (const fileSize of [0, 1, 120 * 1024 * 1024]) {
     calls.length = 0;
-    size = example.size;
+    size = fileSize;
     assert.equal(uploadToRemote("test.7z", "test").ok, true);
     assert.deepEqual(calls, [
       { command: "ls", timeout: LIGHT_TIMEOUT, killSignal: "SIGKILL" },
       { command: "rm", timeout: LIGHT_TIMEOUT, killSignal: "SIGKILL" },
-      { command: "upload", timeout: example.timeout, killSignal: "SIGKILL" },
+      { command: "upload", timeout: undefined, killSignal: "SIGKILL" },
     ]);
   }
   assert.equal(LIGHT_TIMEOUT, 30_000);
 });
 
-test("checks the GitHub Actions runtime budget before each upload", (t) => {
+test("does not skip large uploads based on GitHub Actions uptime", (t) => {
   const remoteEnabled = config.REMOTE_ENABLE;
   const githubActions = config.GITHUB_ACTIONS;
   config.REMOTE_ENABLE = true;
@@ -64,10 +64,11 @@ test("checks the GitHub Actions runtime budget before each upload", (t) => {
     config.GITHUB_ACTIONS = githubActions;
   });
 
-  const sizeAtLimit = 25 * 1024;
-  let size = sizeAtLimit + 1;
-  t.mock.method(fs, "statSync", () => ({ size, isFile: () => true }));
-  t.mock.method(process, "uptime", () => 6 * 60 * 60 - 121);
+  t.mock.method(fs, "statSync", () => ({
+    size: 400 * 1024 * 1024,
+    isFile: () => true,
+  }));
+  t.mock.method(process, "uptime", () => 6 * 60 * 60 - 60);
   t.mock.method(platform, "where", () => new Ok("cloud139"));
   const commands: string[] = [];
   t.mock.method(cp, "execFileSync", (_command: string, args: string[]) => {
@@ -78,18 +79,6 @@ test("checks the GitHub Actions runtime budget before each upload", (t) => {
     return Buffer.alloc(0);
   });
 
-  const skipped = uploadToRemote("large.7z", "test");
-  assert.ok(skipped.err);
-  assert.match(skipped.val, /Upload skipped .*6-hour GitHub Actions limit/);
-  assert.deepEqual(commands, []);
-
-  size = sizeAtLimit;
-  assert.ok(uploadToRemote("small.7z", "test").ok);
-  assert.deepEqual(commands, ["ls", "upload"]);
-
-  commands.length = 0;
-  config.GITHUB_ACTIONS = false;
-  size = sizeAtLimit + 1;
   assert.ok(uploadToRemote("large.7z", "test").ok);
   assert.deepEqual(commands, ["ls", "upload"]);
 });
@@ -158,13 +147,6 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
     /50\.0% .*2\.00MB\/4\.00MB processed.*1\.00MB confirmed.*512\.00KB\/s/;
   for (const example of [
     {
-      code: "ETIMEDOUT",
-      stdout: Buffer.from(`${snapshot}\n{"event":`),
-      elapsed: 283_840,
-      expected: /timed out after 4\.7 min .*bot deadline 4\.7 min/,
-      progress,
-    },
-    {
       stdout: Buffer.from(
         [
           snapshot,
@@ -173,6 +155,7 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
             event: "command_finished",
             error_code: "timeout",
           }),
+          '{"event":',
         ].join("\n"),
       ),
       elapsed: 40_000,
@@ -180,9 +163,15 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
       progress,
     },
     {
-      code: "ETIMEDOUT",
-      elapsed: 283_840,
-      expected: /progress and average speed unavailable/,
+      stdout: Buffer.from(
+        JSON.stringify({
+          ...header,
+          event: "command_finished",
+          error_code: "timeout",
+        }),
+      ),
+      elapsed: 40_000,
+      expected: /reported by cloud139; progress and average speed unavailable/,
     },
     {
       stdout: Buffer.from(snapshot),
@@ -194,7 +183,6 @@ test("reports cloud139 upload timeouts using NDJSON snapshots", (t) => {
     commands.length = 0;
     elapsedMs = example.elapsed;
     failure = Object.assign(new Error("upload failed"), {
-      code: example.code,
       stdout: example.stdout,
       stderr: example.stderr,
     });

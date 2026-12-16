@@ -41,6 +41,25 @@ jobs:
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
+      # 检查 runner 能否连接 GitHub
+      - name: Check GitHub connectivity
+        shell: bash
+        run: |
+          # 从 5 秒开始，每次重试的等待时间翻倍。
+          retry_delays=(5 10 20 40)
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --location --connect-timeout 10 --max-time 20 --output /dev/null https://github.com; then
+              exit 0
+            fi
+            if (( attempt < 5 )); then
+              delay=${retry_delays[attempt - 1]}
+              echo "::warning::GitHub connectivity check $attempt/5 failed. Retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo '::error::GitHub connectivity check failed after 5 attempts.'
+          exit 1
+
       # 获取仓库源码
       - uses: actions/checkout@v6
         with:

@@ -8,8 +8,8 @@ export default async function (): Promise<Result<ScraperReturned, string>> {
   try {
     // 发起GET请求获取下载信息
     const res = await fetch(
-      "https://alist.xrgzs.top/d/pxy/Xiaoran%20Studio/Onekey/QiiVersion.txt",
-      { method: "GET" },
+      "https://list.xrgzs.top/d/pxy/Xiaoran%20Studio/Onekey/QiiVersion.txt",
+      { headers: { "User-Agent": "curl/8.13.0" } },
     );
     // 如果请求不成功，则返回错误信息
     if (!res.ok) {
@@ -22,7 +22,7 @@ export default async function (): Promise<Result<ScraperReturned, string>> {
     return new Ok({
       version: ver,
       downloadLink:
-        "https://alist.xrgzs.top/d/pxy/Xiaoran%20Studio/Onekey/PE/HotPE/XROK.HPM",
+        "https://list.xrgzs.top/d/pxy/Xiaoran%20Studio/Onekey/PE/HotPE/XROK.HPM",
     });
     // 如果发生异常，返回错误信息
   } catch (err) {

@@ -118,4 +118,4 @@ async function robustParseRedirect(
   }
 }
 
-export { robustGet, robustParseRedirect };
+export { getConfig as getRequestConfig, robustGet, robustParseRedirect };

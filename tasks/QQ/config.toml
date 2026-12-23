@@ -4,17 +4,15 @@
 name = "QQ"
 category = "即时通讯"
 author = "Cno"
-url = "https://github.com/ScoopInstaller/Extras/blob/master/bucket/qq-nt.json"
+url = "https://im.qq.com/index/#/windows"
 
 # 指定使用的模板
 [template]
-scraper = "Scoop"
-# resolver = ""
+scraper = "External"
 producer = "Recursive_Unzip"
 
 # 使用到的正则
 [regex]
-download_link = 'https:\/\/dldir1\.qq\.com\/qqfile\/qq/QQNT\/[\w\/.]+_x64([\w_]*)\.exe'
 download_name = '\.exe'
 # scraper_version = ''
 

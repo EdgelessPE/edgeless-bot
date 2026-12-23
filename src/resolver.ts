@@ -36,14 +36,17 @@ function searchTemplate(url: string): Result<ResolverRegister, string> {
   }
 }
 
-function parsePath(entrance: string): Result<string, string> {
-  const p = path.join(
-    __dirname,
-    "..",
-    "templates",
-    "resolvers",
-    `${entrance}.js`,
-  );
+function parsePath(entrance: string, taskName: string): Result<string, string> {
+  const p =
+    entrance === "External"
+      ? path.resolve(__dirname, "..", config.DIR_TASKS, taskName, "resolver.js")
+      : path.resolve(
+          __dirname,
+          "..",
+          "templates",
+          "resolvers",
+          `${entrance}.js`,
+        );
   if (fs.existsSync(p)) {
     return new Ok(p);
   } else {
@@ -52,7 +55,7 @@ function parsePath(entrance: string): Result<string, string> {
 }
 
 export default async function (
-  p: ResolverParameters,
+  p: ResolverParameters & { taskName: string },
   specifyEntrance?: string,
 ): Promise<Result<ResolverReturned, string>> {
   const url = p.downloadLink;
@@ -82,8 +85,8 @@ export default async function (
       entrance = node.entrance;
     }
   }
-  // 解析模板位置
-  const pRes = parsePath(entrance);
+  // 外置解析器和通用模板共用同一个 worker
+  const pRes = parsePath(entrance, p.taskName);
   if (pRes.err) {
     return pRes;
   }

@@ -9,6 +9,7 @@ url = "https://im.qq.com/index/#/windows"
 # 指定使用的模板
 [template]
 scraper = "External"
+resolver = "External"
 producer = "Recursive_Unzip"
 
 # 使用到的正则

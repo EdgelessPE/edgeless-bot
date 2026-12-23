@@ -79,8 +79,8 @@ url = ""
 # （可选）使用的爬虫模板入口名称，值为"External"表示使用外置爬虫脚本"scraper.ts"；
 # 缺省时自动根据上游URL匹配
 #scraper = ""
-# （可选）强制指定使用的解析器模板入口名称，值为"None"表示强制不使用解析器而直接使用爬虫提供的直链下载；
-# 默认为缺省，即自动根据爬虫提供的下载地址匹配
+# （可选）省略时按下载地址自动匹配解析器，也可指定模板入口名称
+# "External" 使用当前任务的 resolver.ts，"None" 直接下载爬虫返回的链接
 #resolver = ""
 # 使用的制作器模板入口名称，值为"External"表示使用外置制作器脚本"producer.ts"
 producer = ""
@@ -124,6 +124,19 @@ build_manifest = ["${taskName}"]
 #weekly = true
 
 ```
+
+## 外置解析器
+
+如果下载地址需要临时签名，可以让爬虫先返回版本号和未签名的地址，再由解析器在下载前申请签名。以 QQ 为例，在 `tasks/QQ/config.toml` 中配置以下字段。
+
+```toml
+[template]
+scraper = "External"
+resolver = "External"
+producer = "Recursive_Unzip"
+```
+
+在同一目录创建 `resolver.ts`，按[外置解析器接口](../advanced/resolver.md#外置解析器)实现默认导出函数。无需在全局模板中注册。只检查版本、未触发制作或直接使用下载缓存时，Bot 会跳过解析器。
 
 ## 测试任务
 

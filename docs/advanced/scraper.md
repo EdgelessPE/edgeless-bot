@@ -69,4 +69,8 @@ interface ScraperReturned {
 
 当爬虫能够获取到 MD5 或是 SHA-1 的校验信息时，可以通过 `validation` 对象传递校验信息。
 
-如果需要指定解析器或向解析器传递信息，可以通过 `resolverParameter` 对象传递。其中 `entrance` 可以强制指定解析器入口，优先级高于任务指定的解析器或是自动选择的解析器；`password` 可以向解析器传递可能需要的存储介质访问密码；`cd` 可以强制覆盖任务给出的 `parameter.resolver_cd`。
+爬虫可以通过 `resolverParameter` 指定解析器并传递参数。
+
+- `entrance` 优先于任务的 `template.resolver` 和自动匹配结果。设为 `"External"` 时，Bot 会调用[任务目录下的解析器](./resolver.md#外置解析器)。
+- `password` 用于传递存储介质的访问密码。
+- `cd` 指定需要进入的目录，优先于任务的 `parameter.resolver_cd`。
